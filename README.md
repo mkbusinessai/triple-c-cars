@@ -9,7 +9,7 @@ design direction.
 
 ```bash
 npm install
-cp .env.example .env.local   # then fill in the Supabase keys
+cp .env.example .env.local   # then fill in the Supabase and Resend keys
 npm run dev
 ```
 
@@ -30,20 +30,58 @@ loudly at boot instead of silently at runtime.
 
 ```
 src/
-  app/                    App Router routes
+  app/
+    (public)/              Homepage, /cars, /cars/[id] — shared header/footer
+    admin/
+      login/                /admin/login
+      (protected)/          Everything else under /admin — shared auth guard + nav
+  components/               Shared UI (carousels, vehicle card, header, footer)
   lib/
-    business.ts           Static business details (address, locale, currency)
-    env.ts                Public env, Zod-validated, safe in the browser
-    env.server.ts         Secrets, Zod-validated, `server-only`
+    business.ts             Static business details (address, phone, email)
+    email.ts                Resend notification helper, server-only
+    vehicle-format.ts       Price/mileage formatting, enum → label maps
+    vehicle-schema.ts       Zod schema shared by the vehicle add/edit forms
+    env.ts                  Public env, Zod-validated, safe in the browser
+    env.server.ts           Secrets, Zod-validated, `server-only`
     supabase/
-      client.ts           Browser client (anon key, RLS applies)
-      server.ts           RSC / route handler / server action client
-      admin.ts            Service-role client — bypasses RLS, server only
-      proxy.ts            Session refresh + staff-route guard
+      client.ts             Browser client (anon key, RLS applies)
+      server.ts             RSC / route handler / server action client;
+                             also requireAdmin(), the staff-page auth guard
+      admin.ts               Service-role client — bypasses RLS, server only
+      proxy.ts                Session refresh + staff-route guard
+      storage.ts              Vehicle-photo bucket helpers
   types/
-    database.ts           Schema types; regenerate once migrations land
-  proxy.ts                Next 16 proxy entrypoint (was `middleware.ts`)
+    database.ts              Hand-written schema types — regenerate over
+                              these once you have a project ref (see below)
+  proxy.ts                    Next 16 proxy entrypoint (was `middleware.ts`)
+supabase/migrations/          Full schema — see below
 ```
+
+## Public site
+
+- `/` — hero, featured-vehicle carousel (curated via the "Show in homepage
+  carousel" checkbox on each vehicle, falls back to latest stock if nothing's
+  curated yet), About/Services, customer reviews carousel
+- `/cars` — full stock listing
+- `/cars/[id]` — photo gallery, specs, Express Interest enquiry form (writes
+  to `enquiries`, emails staff via Resend)
+
+## Staff admin (`/admin`)
+
+Auth-protected via Supabase Auth. Sign-in at `/admin/login`; everything else
+requires a session **and** a matching `admin_users` row — see
+`requireAdmin()` in `src/lib/supabase/server.ts`. Membership of `admin_users`
+is what grants admin rights, and there's deliberately no insert policy on
+that table — create the first staff account through the Supabase dashboard
+(auth user, then a matching `admin_users` row).
+
+| Route | Does |
+| ----- | ---- |
+| `/admin` | Overview: stock counts, upcoming viewings, who's on-site |
+| `/admin/vehicles` | List, add, edit, delete — photo upload to Storage |
+| `/admin/enquiries` | Express Interest submissions |
+| `/admin/reviews` | Customer testimonials shown in the homepage carousel |
+| `/admin/settings` | Social link URLs shown in the site header |
 
 ## Supabase clients — which one
 
@@ -51,33 +89,25 @@ src/
 - **Server Component, Route Handler, Server Action** → `await createClient()`
   from `@/lib/supabase/server`. Create it per request, never at module scope.
 - **Trusted server work that genuinely can't run under a user's permissions**
-  (the concierge's deterministic stock/availability lookups, storage cleanup)
-  → `createAdminClient()` from `@/lib/supabase/admin`. It bypasses RLS, so
-  never hand its results straight to the browser.
+  (storage cleanup on delete) → `createAdminClient()` from
+  `@/lib/supabase/admin`. It bypasses RLS, so never hand its results straight
+  to the browser.
 
 Auth checks use `supabase.auth.getUser()`, not `getSession()` — `getUser()`
 revalidates the token with Supabase rather than trusting a cookie.
 
 `src/proxy.ts` refreshes the session on every request. Server Components can't
 write cookies, so without it staff get logged out at random. Its route guard is
-optimistic only: pages and route handlers must still check the user themselves,
-and RLS is the real boundary.
+optimistic only — every staff page and Server Action must still check the
+user itself; RLS is the real boundary.
 
 ## Database
 
-Migrations live in `supabase/migrations/`, applied in filename order:
-
-| Migration              | Does                                                  |
-| ---------------------- | ----------------------------------------------------- |
-| `..._initial_schema`   | Enums, tables, constraints, indexes                   |
-| `..._row_level_security` | `is_admin()` and every RLS policy                   |
-| `..._storage`          | `vehicle-photos` bucket and its policies              |
-| `..._seed_business_hours` | The seven opening-hours rows                       |
-
-They have not been applied to any project yet. To apply:
+Migrations live in `supabase/migrations/`, applied in filename order — the
+live project is currently caught up through
+`20260823000500_relax_legacy_reviews_columns.sql`. To apply a new one:
 
 ```bash
-npx supabase init          # creates supabase/config.toml alongside migrations/
 npx supabase link --project-ref <ref>
 npx supabase db push       # review the diff it prints first
 ```
@@ -88,15 +118,12 @@ Then regenerate types over the hand-written ones:
 npx supabase gen types typescript --project-id <ref> > src/types/database.ts
 ```
 
-Admin rights come from a row in `admin_users`, and there is deliberately no
-insert policy on that table — create the first staff account through the
-Supabase dashboard (auth user, then a matching `admin_users` row).
-
 ## Not set up yet
 
-- Routes: listings, vehicle detail, contact, `/login`, `/dashboard`
-- Resend email templates, rate limiting, AI concierge
+- Finance calculator, book-a-viewing flow, contact page, business-hours "open
+  now" indicator (the `business_hours` table and seed data exist; nothing
+  reads them yet)
+- SMS notifications — no provider configured; Express Interest currently
+  emails staff only
+- AI concierge
 - Netlify deploy config
-
-`src/lib/business.ts` has a `TODO` for the phone number and email — those aren't
-in the brief and need confirming with the client.
