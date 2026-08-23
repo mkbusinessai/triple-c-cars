@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { BUSINESS } from "@/lib/business";
+import type { BusinessHours } from "@/types/database";
 
+import { OpenStatusBadge } from "./open-status-badge";
 import { FacebookIcon, InstagramIcon } from "./social-icons";
 
 const NAV_LINKS = [
@@ -17,9 +19,11 @@ const NAV_LINKS = [
 export function SiteHeaderClient({
   instagramUrl,
   facebookUrl,
+  businessHours,
 }: {
   instagramUrl: string | null;
   facebookUrl: string | null;
+  businessHours: BusinessHours[];
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const hasSocialLinks = instagramUrl || facebookUrl;
@@ -31,64 +35,69 @@ export function SiteHeaderClient({
           {BUSINESS.name}
         </Link>
 
-        {/* Desktop nav */}
-        <div className="hidden items-center gap-8 sm:flex">
-          <nav className="flex items-center gap-6 text-sm">
-            {NAV_LINKS.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className="text-navy-100 transition-colors hover:text-accent-light"
-              >
-                {link.label}
-              </Link>
-            ))}
-          </nav>
+        {/* Right-hand cluster: badge is always visible, on mobile and desktop alike */}
+        <div className="flex items-center gap-3 sm:gap-6">
+          <OpenStatusBadge hours={businessHours} />
 
-          {hasSocialLinks && (
-            <div className="flex items-center gap-3 border-l border-navy-800 pl-6">
-              {instagramUrl && (
-                <a
-                  href={instagramUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Instagram"
+          {/* Desktop nav */}
+          <div className="hidden items-center gap-8 sm:flex">
+            <nav className="flex items-center gap-6 text-sm">
+              {NAV_LINKS.map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
                   className="text-navy-100 transition-colors hover:text-accent-light"
                 >
-                  <InstagramIcon className="h-5 w-5" />
-                </a>
-              )}
-              {facebookUrl && (
-                <a
-                  href={facebookUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Facebook"
-                  className="text-navy-100 transition-colors hover:text-accent-light"
-                >
-                  <FacebookIcon className="h-5 w-5" />
-                </a>
-              )}
-            </div>
-          )}
-        </div>
+                  {link.label}
+                </Link>
+              ))}
+            </nav>
 
-        {/* Mobile toggle */}
-        <button
-          type="button"
-          onClick={() => setMenuOpen((open) => !open)}
-          aria-expanded={menuOpen}
-          aria-label="Toggle menu"
-          className="text-navy-100 sm:hidden"
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} className="h-6 w-6">
-            {menuOpen ? (
-              <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
-            ) : (
-              <path d="M4 7h16M4 12h16M4 17h16" strokeLinecap="round" />
+            {hasSocialLinks && (
+              <div className="flex items-center gap-3 border-l border-navy-800 pl-6">
+                {instagramUrl && (
+                  <a
+                    href={instagramUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Instagram"
+                    className="text-navy-100 transition-colors hover:text-accent-light"
+                  >
+                    <InstagramIcon className="h-5 w-5" />
+                  </a>
+                )}
+                {facebookUrl && (
+                  <a
+                    href={facebookUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Facebook"
+                    className="text-navy-100 transition-colors hover:text-accent-light"
+                  >
+                    <FacebookIcon className="h-5 w-5" />
+                  </a>
+                )}
+              </div>
             )}
-          </svg>
-        </button>
+          </div>
+
+          {/* Mobile toggle */}
+          <button
+            type="button"
+            onClick={() => setMenuOpen((open) => !open)}
+            aria-expanded={menuOpen}
+            aria-label="Toggle menu"
+            className="text-navy-100 sm:hidden"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} className="h-6 w-6">
+              {menuOpen ? (
+                <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
+              ) : (
+                <path d="M4 7h16M4 12h16M4 17h16" strokeLinecap="round" />
+              )}
+            </svg>
+          </button>
+        </div>
       </div>
 
       {/* Mobile panel */}

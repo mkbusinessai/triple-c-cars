@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { ChatWidget } from "@/components/chat-widget";
 import { Footer } from "@/components/footer";
 import { SiteHeader } from "@/components/site-header";
 
@@ -9,6 +10,7 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
       <SiteHeader />
       <div className="flex-1">{children}</div>
       <Footer />
+      <ChatWidget />
     </div>
   );
 }
